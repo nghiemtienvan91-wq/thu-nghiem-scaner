@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17324d"><title>CCCD QR SCANNER</title>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17324d"><title>CCCD QR SCANNER V4.1</title>
 <style>
 :root{font-family:system-ui,-apple-system,Arial,sans-serif;color:#172536;background:#f3f6fa}*{box-sizing:border-box}body{margin:0;padding:14px}.wrap{max-width:620px;margin:auto}.card{background:#fff;border-radius:16px;padding:17px;margin:12px 0;box-shadow:0 2px 12px #13223812}h1{font-size:22px;margin:0}.sub,.hint{color:#64748b;font-size:13px;line-height:1.45}.btn{border:0;border-radius:12px;padding:15px;width:100%;font-size:16px;font-weight:750;background:#1769aa;color:#fff;margin-top:8px}.btn.alt{background:#e8eef5;color:#17324d}.btn:disabled{opacity:.5}.hidden{display:none!important}.status{padding:12px;border-radius:10px;background:#eef4fa;color:#425466;font-size:14px}.good{background:#e8f7ef;color:#17663b}.warn{background:#fff5df;color:#8a5a00}.bad{background:#fdecec;color:#a32121}video{width:100%;background:#101820;border-radius:12px;max-height:62vh;object-fit:contain}.scanframe{position:relative}.scanframe:after{content:'';position:absolute;left:13%;top:23%;width:74%;height:54%;border:2px solid #45e39a;border-radius:14px;pointer-events:none}.field{margin:10px 0}.field label{display:block;font-size:13px;color:#526174;margin-bottom:5px}.field input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.notice{font-size:12px;color:#64748b;line-height:1.5}
 </style><script src="https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.umd.min.js"></script><script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script></head>
 <body><main class="wrap">
-<section class="card"><h1>CCCD QR SCANNER</h1><div class="sub">Quét trực tiếp bằng camera · Có thể chọn ảnh có sẵn</div></section>
+<section class="card"><h1>CCCD QR SCANNER</h1><div class="sub">V4.1 · Tối ưu tốc độ camera và vùng nhận diện · Có thể chọn ảnh có sẵn</div></section>
 <section class="card"><div id="status" class="status">Sẵn sàng. Nhấn Mở camera để quét trực tiếp.</div><div id="cameraBox" class="scanframe hidden" style="margin-top:12px"><video id="video" playsinline muted autoplay></video></div><button id="start" class="btn">MỞ CAMERA QUÉT TRỰC TIẾP</button><button id="stop" class="btn alt hidden">TẮT CAMERA</button><input id="file" class="hidden" type="file" accept="image/*"><button id="pick" class="btn alt">CHỌN ẢNH QR CÓ SẴN</button><canvas id="canvas" class="hidden"></canvas></section>
 <section id="edit" class="card hidden"><b>Kiểm tra thông tin đọc được</b><div class="grid"><div class="field"><label>Số CCCD *</label><input id="cccd" inputmode="numeric" maxlength="12"></div><div class="field"><label>CMND cũ</label><input id="cmndCu" inputmode="numeric" maxlength="9"></div></div><div class="field"><label>Họ và tên</label><input id="hoTen"></div><div class="grid"><div class="field"><label>Ngày sinh</label><input id="ngaySinh" placeholder="dd/mm/yyyy"></div><div class="field"><label>Giới tính</label><input id="gioiTinh"></div></div><div class="field"><label>Nơi cư trú</label><input id="noiCuTru"></div><div class="field"><label>Ngày cấp</label><input id="ngayCap" placeholder="dd/mm/yyyy"></div><button id="check" class="btn">KIỂM TRA CCCD</button></section>
 <section id="debugBox" class="card hidden"><b>Chẩn đoán nội dung QR</b><p class="notice">Nội dung dưới đây được giải mã ngay trên điện thoại, không tự động gửi lên máy chủ. Hãy che số định danh, họ tên, ngày sinh và địa chỉ trước khi chia sẻ nội dung này.</p><textarea id="rawDebug" readonly style="width:100%;min-height:120px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px"></textarea><button id="copyDebug" class="btn alt" type="button">SAO CHÉP NỘI DUNG QR</button></section>
@@ -24,7 +24,7 @@
 </main>
 <script>
 const API='https://script.google.com/macros/s/AKfycbz6A9Alhjv6y33v5adnS6WCBxvCmqai_SMiYTEcAnbY5-eNmmIpFNXOi2s1V53Lywgw/exec';const $=id=>document.getElementById(id);let stream=null,raf=0,raw='',parsed={},tx='',device='WEB-'+Math.random().toString(36).slice(2,9),busy=false,lastScanAt=0,detector=null,detectorMode='fallback',scanInFlight=false,scanCanvas=null,scanCtx=null,scanFrameCount=0,qrScanner=null,scanEngine='none';
-const SCAN_INTERVAL_MS=70,SCAN_MAX_WIDTH=1100,ROI_FULL_FRAME_EVERY=6;
+const SCAN_INTERVAL_MS=40,SCAN_MAX_WIDTH=1100,ROI_FULL_FRAME_EVERY=6;
 function status(t,c=''){ $('status').textContent=t;$('status').className='status '+c }
 function stopCamera(){if(raf)cancelAnimationFrame(raf);raf=0;scanInFlight=false;if(qrScanner){try{qrScanner.stop();qrScanner.destroy()}catch(e){}qrScanner=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}detector=null;detectorMode='fallback';scanEngine='none';$('video').srcObject=null;$('cameraBox').classList.add('hidden');$('stop').classList.add('hidden');$('start').classList.remove('hidden')}
 function api(action,payload={}){return new Promise((resolve,reject)=>{const cb='qrCb_'+Date.now()+'_'+Math.random().toString(36).slice(2,9);const data=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');const s=document.createElement('script');const timer=setTimeout(()=>{cleanup();reject(new Error('Quá thời gian chờ Google Sheets phản hồi. Dữ liệu CHƯA được xác nhận lưu; hãy giữ màn hình và thử lại.'))},30000);function cleanup(){clearTimeout(timer);delete window[cb];s.remove()}window[cb]=r=>{cleanup();if(!r||typeof r!=='object'||typeof r.ok!=='boolean'){reject(new Error('Phản hồi máy chủ không hợp lệ. Chưa xác nhận lưu dữ liệu.'));return}if(r.ok===false)reject(new Error(r.error||r.message||'Máy chủ từ chối lưu dữ liệu'));else resolve(r)};s.onerror=()=>{cleanup();reject(new Error('Không kết nối được Google Apps Script. Chưa xác nhận lưu dữ liệu.'))};s.src=API+'?api=1&action='+encodeURIComponent(action)+'&callback='+cb+'&_='+Date.now()+(action==='info'?'':'&payload='+encodeURIComponent(data));document.body.appendChild(s)})}
@@ -106,14 +106,20 @@ function gotQR(text){if(busy)return;busy=true;raw=text;stopCamera();showData()}
 async function prepareCameraTrack(s){
   const track=s.getVideoTracks()[0];
   if(!track)return;
-  // Ask supported mobile cameras for continuous autofocus; unsupported controls are ignored.
+  // Chỉ yêu cầu các khả năng mà camera thực sự công bố hỗ trợ.
   try{
     const caps=track.getCapabilities?track.getCapabilities():{};
     const advanced={};
     if(Array.isArray(caps.focusMode)&&caps.focusMode.includes('continuous'))advanced.focusMode='continuous';
     if(Array.isArray(caps.exposureMode)&&caps.exposureMode.includes('continuous'))advanced.exposureMode='continuous';
+    if(Array.isArray(caps.whiteBalanceMode)&&caps.whiteBalanceMode.includes('continuous'))advanced.whiteBalanceMode='continuous';
+    if(caps.frameRate&&typeof caps.frameRate.max==='number'){
+      advanced.frameRate=Math.min(30,caps.frameRate.max);
+    }
     if(Object.keys(advanced).length&&track.applyConstraints)await track.applyConstraints({advanced:[advanced]});
-  }catch(e){console.debug('Camera focus constraints unavailable:',e);}
+    const settings=track.getSettings?track.getSettings():{};
+    console.debug('QR camera active settings:',settings);
+  }catch(e){console.debug('Camera tuning unavailable; using browser defaults:',e);}
 }
 async function initQrDetector(){
   detector=null;detectorMode='fallback';
@@ -193,23 +199,40 @@ $('start').onclick=async()=>{
     if(window.QrScanner){
       // Primary engine: Nimiq QR Scanner (Web Worker + native BarcodeDetector when supported).
       QrScanner.WORKER_PATH='https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner-worker.min.js';
+      let nimiqFrame=0;
       qrScanner=new QrScanner($('video'),result=>{
         const value=typeof result==='string'?result:result&&result.data;
         if(value)gotQR(value);
       },{
-        preferredCamera:'environment',maxScansPerSecond:20,
-        returnDetailedScanResult:true,highlightScanRegion:false,highlightCodeOutline:true,alsoTryWithoutScanRegion:true,
+        preferredCamera:'environment',
+        maxScansPerSecond:25,
+        returnDetailedScanResult:true,
+        highlightScanRegion:false,
+        highlightCodeOutline:true,
+        // ROI xử lý nhanh phần giữa; mỗi 6 lượt mở rộng toàn khung để không bỏ sót QR lệch vị trí.
+        alsoTryWithoutScanRegion:false,
         calculateScanRegion:(video)=>{
           const w=video.videoWidth||1280,h=video.videoHeight||720;
-          // Keep a generous central ROI, with periodic full-frame recovery handled by the library.
-          const rw=Math.round(w*.86),rh=Math.round(h*.78);
-          return {x:Math.round((w-rw)/2),y:Math.round((h-rh)/2),width:rw,height:rh,downScaledWidth:900,downScaledHeight:Math.round(900*rh/rw)};
+          nimiqFrame++;
+          if(nimiqFrame%ROI_FULL_FRAME_EVERY===0){
+            return {x:0,y:0,width:w,height:h,downScaledWidth:1100,downScaledHeight:Math.round(1100*h/w)};
+          }
+          // Khung quét giao với vùng ngắm trên giao diện (74% x 54%), có lề an toàn.
+          const rw=Math.round(w*.86),rh=Math.round(h*.70);
+          return {
+            x:Math.round((w-rw)/2),
+            y:Math.round((h-rh)/2),
+            width:rw,
+            height:rh,
+            downScaledWidth:1000,
+            downScaledHeight:Math.max(1,Math.round(1000*rh/rw))
+          };
         }
       });
       await qrScanner.start();scanEngine='nimiq';
       const activeStream=$('video').srcObject;
       if(activeStream)await prepareCameraTrack(activeStream);
-      status('Camera sẵn sàng · Nimiq Web Worker. Khung nhận diện sẽ tự bám theo mã QR khi camera khóa được mã.');
+      status('Camera sẵn sàng · Nimiq Web Worker · 25 lượt quét/giây tối đa. Khung nhận diện bám theo mã QR khi camera khóa được mã.');
     }else{
       // Compatibility fallback if the Nimiq CDN is unavailable: retain the V3.1.0 scanner.
       const constraints={audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}}};
